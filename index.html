@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Register/Login + Album System</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f8cdda;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+    .container {
+      background: #fff;
+      padding: 20px;
+      border-radius: 10px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+      width: 320px;
+      text-align: center;
+    }
+    h2 { text-align: center; margin-bottom: 15px; }
+    input {
+      width: 100%;
+      padding: 10px;
+      margin: 8px 0;
+      border-radius: 5px;
+      border: 1px solid #ccc;
+    }
+    button {
+      width: 100%;
+      padding: 10px;
+      background: hotpink;
+      border: none;
+      border-radius: 5px;
+      color: #fff;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    button:hover { opacity: 0.9; }
+    .hidden { display: none; }
+
+    /* Album Styles */
+    .album-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+      gap: 10px;
+      margin-top: 20px;
+    }
+    .album {
+      background: #ffe4ec;
+      padding: 20px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    .photo-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+      gap: 8px;
+      margin-top: 20px;
+    }
+    .photo-grid img { width: 100%; border-radius: 6px; }
+    .back-btn { margin-top: 10px; background: #2196f3; }
+    .logout-btn {
+      margin-top: 15px;
+      font-size: 14px;
+      background: #555;
+    }
+    .add-photo-btn {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #ff4081;
+      border-radius: 50%;
+      width: 50px;
+      height: 50px;
+      font-size: 30px;
+      line-height: 50px;
+      text-align: center;
+    }
+
+    /* Popup Modal */
+    .modal {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.5);
+      justify-content: center;
+      align-items: center;
+    }
+    .modal-content {
+      background: #fff;
+      padding: 20px;
+      border-radius: 10px;
+      width: 280px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Register Page -->
+  <div id="registerPage" class="container">
+    <h2>Create Account</h2>
+    <input type="text" id="regName" placeholder="Full Name" />
+    <input type="text" id="regPhone" placeholder="Phone Number" />
+    <input type="text" id="regDob" placeholder="Date of Birth (DD/MM/YYYY)" />
+    <input type="password" id="regPass" placeholder="4-digit Password" />
+    <button onclick="register()">Register</button>
+    <p style="text-align:center;margin:10px 0;">Already have an account?</p>
+    <button onclick="showLogin()" style="background:#2196f3;">Login</button>
+  </div>
+
+  <!-- Login Page -->
+  <div id="loginPage" class="container hidden">
+    <h2>Login</h2>
+    <input type="text" id="loginPhone" placeholder="Phone Number" />
+    <input type="password" id="loginPass" placeholder="4-digit Password" />
+    <button onclick="login()">Login</button>
+    <p style="text-align:center;margin:10px 0;">Don't have an account?</p>
+    <button onclick="showRegister()" style="background:#2196f3;">Register</button>
+  </div>
+
+  <!-- Main Page -->
+  <div id="mainPage" class="container hidden">
+    <!-- উপরে Create Album Button -->
+    <button onclick="openModal()">+ Create Album</button>
+
+    <!-- Album List -->
+    <div id="albumList" class="album-grid"></div>
+
+    <!-- নিচে Logout -->
+    <button class="logout-btn" onclick="logout()">Logout</button>
+  </div>
+
+  <!-- Album Details Page -->
+  <div id="albumPage" class="container hidden">
+    <h2 id="albumTitle"></h2>
+    <div id="photoList" class="photo-grid"></div>
+    <button class="back-btn" onclick="backToMain()">Back</button>
+    <label class="add-photo-btn">
+      +
+      <input type="file" id="photoUpload" accept="image/*" onchange="uploadPhoto(event)" style="display:none;">
+    </label>
+  </div>
+
+  <!-- Popup Modal -->
+  <div id="albumModal" class="modal">
+    <div class="modal-content">
+      <h3>Create New Album</h3>
+      <input type="text" id="albumName" placeholder="Album Name"/>
+      <button onclick="createAlbum()">Create</button>
+      <button onclick="closeModal()" style="background:#999;margin-top:10px;">Cancel</button>
+    </div>
+  </div>
+
+<script>
+  let currentUser = null;
+  let albums = JSON.parse(localStorage.getItem("albums")) || {}; 
+  let currentAlbum = "";
+
+  function showLogin(){
+    document.getElementById("registerPage").classList.add("hidden");
+    document.getElementById("loginPage").classList.remove("hidden");
+  }
+  function showRegister(){
+    document.getElementById("loginPage").classList.add("hidden");
+    document.getElementById("registerPage").classList.remove("hidden");
+  }
+
+  function register(){
+    let name = document.getElementById("regName").value;
+    let phone = document.getElementById("regPhone").value;
+    let dob = document.getElementById("regDob").value;
+    let pass = document.getElementById("regPass").value;
+
+    if(name && phone && dob && pass){
+      localStorage.setItem(phone, JSON.stringify({name, dob, pass}));
+      alert("Registration Successful! Please login.");
+      showLogin();
+    } else {
+      alert("Please fill all fields");
+    }
+  }
+
+  function login(){
+    let phone = document.getElementById("loginPhone").value;
+    let pass = document.getElementById("loginPass").value;
+
+    let user = JSON.parse(localStorage.getItem(phone));
+    if(user && user.pass === pass){
+      currentUser = phone;
+      document.getElementById("loginPage").classList.add("hidden");
+      document.getElementById("mainPage").classList.remove("hidden");
+      loadAlbums();
+    } else {
+      alert("Invalid credentials");
+    }
+  }
+
+  function logout(){
+    currentUser = null;
+    document.getElementById("mainPage").classList.add("hidden");
+    document.getElementById("loginPage").classList.remove("hidden");
+  }
+
+  function openModal(){
+    document.getElementById("albumModal").style.display = "flex";
+  }
+  function closeModal(){
+    document.getElementById("albumModal").style.display = "none";
+  }
+
+  function createAlbum(){
+    let name = document.getElementById("albumName").value;
+    if(!name) return alert("Enter album name");
+    if(!albums[currentUser]) albums[currentUser] = {};
+    albums[currentUser][name] = [];
+    localStorage.setItem("albums", JSON.stringify(albums)); 
+    document.getElementById("albumName").value = "";
+    closeModal();
+    loadAlbums();
+  }
+
+  function loadAlbums(){
+    let albumList = document.getElementById("albumList");
+    albumList.innerHTML = "";
+    if(albums[currentUser]){
+      Object.keys(albums[currentUser]).forEach(album=>{
+        let div = document.createElement("div");
+        div.className = "album";
+        div.innerText = album;
+        div.onclick = ()=>openAlbum(album);
+        albumList.appendChild(div);
+      });
+    }
+  }
+
+  function openAlbum(name){
+    currentAlbum = name;
+    document.getElementById("mainPage").classList.add("hidden");
+    document.getElementById("albumPage").classList.remove("hidden");
+    document.getElementById("albumTitle").innerText = name;
+    loadPhotos();
+  }
+
+  function backToMain(){
+    document.getElementById("albumPage").classList.add("hidden");
+    document.getElementById("mainPage").classList.remove("hidden");
+    loadAlbums();
+  }
+
+  function uploadPhoto(event){
+    let file = event.target.files[0];
+    if(file){
+      let reader = new FileReader();
+      reader.onload = function(e){
+        albums[currentUser][currentAlbum].push(e.target.result);
+        localStorage.setItem("albums", JSON.stringify(albums)); 
+        loadPhotos();
+      }
+      reader.readAsDataURL(file);
+    }
+  }
+
+  function loadPhotos(){
+    let photoList = document.getElementById("photoList");
+    photoList.innerHTML = "";
+    albums[currentUser][currentAlbum].forEach(src=>{
+      let img = document.createElement("img");
+      img.src = src;
+      photoList.appendChild(img);
+    });
+  }
+</script>
+</body>
+</html>
